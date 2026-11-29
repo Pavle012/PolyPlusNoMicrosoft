@@ -2,7 +2,8 @@ name: Build with Gradle
 
 on:
   push:
-    branches: 'main'
+    branches: [main]
+    tags: ['v*']
     paths-ignore:
       - 'README.md'
       - 'LICENSE.md'
@@ -14,12 +15,17 @@ on:
       - 'LICENSE.md'
       - '.gitignore'
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish the built jars to the rolling nightly release"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  # maximum of one running workflow per pull request source branch or pushed branch
+  # maximum of one running workflow per pull request source branch or pushed branch/tag
   group: ${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
@@ -30,6 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # trim this list to build fewer versions
         version: ["1.8.9", "1.21.1", "1.21.4", "1.21.5", "1.21.8", "1.21.10", "1.21.11", "26.1", "26.2", "26.3"]
 
     steps:
@@ -94,3 +101,55 @@ jobs:
         with:
           name: ${{ steps.bundle.outputs.name }}
           path: jars/*.jar
+
+  # publish the jars as a GitHub release: `nightly` for main, a normal release for v* tags
+  release:
+    name: "Publish release"
+    needs: build
+    if: >-
+      ${{ !cancelled() && (
+        startsWith(github.ref, 'refs/tags/v') ||
+        (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'workflow_dispatch' && inputs.release)
+      ) }}
+    runs-on: "ubuntu-latest"
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "*.jar"
+          path: jars
+          merge-multiple: true
+
+      - name: Check that jars were built
+        run: |
+          shopt -s nullglob
+          jars=(jars/*.jar)
+          if [ "${#jars[@]}" -eq 0 ]; then
+            echo "No jars were built, nothing to publish"
+            exit 1
+          fi
+          printf '%s\n' "${jars[@]}"
+
+      - name: Publish tagged release
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" jars/*.jar \
+            --verify-tag \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes
+
+      - name: Publish nightly release
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          gh release delete nightly --cleanup-tag --yes || true
+          gh release create nightly jars/*.jar \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Nightly (${GITHUB_SHA::7})" \
+            --notes "Automated build of ${GITHUB_SHA::7} from ${GITHUB_REF_NAME}. Unofficial fork, uses a self-hosted backend."
