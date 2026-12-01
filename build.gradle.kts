@@ -136,7 +136,7 @@ repositories {
     strictMaven("https://api.modrinth.com/maven", "Modrinth", "maven.modrinth")
     strictMaven("https://www.cursemaven.com", "CurseForge", "curse.maven")
     strictMaven("https://maven.bawnorton.com/releases", "Bawnorton", "com.github.bawnorton.mixinsquared")
-    strictMaven("https://maven.maxhenkel.de/repository/public", "MaxHenkel", "de.maxhenkel.voicechat")
+    strictMaven("https://maven.maxhenkel.de/repository/public", "MaxHenkel", "de.maxhenkel.voicechat", "de.maxhenkel.rnnoise4j")
     strictMaven("https://maven.taumc.org/releases", "TauMC", "org.embeddedt.celeritas")
     mavenLocal()
 }
@@ -209,6 +209,10 @@ if (optionalProperty("deps.iris") == null) {
 val javaVersion = when {
     isOrnithe || stonecutter.current.parsed >= "26.1" -> 25
     else -> 21
+}
+
+sourceSets.main {
+    java.exclude(if (isOrnithe) "**/client/party/LwjglRenderTap.java" else "**/client/party/FfmRenderTap.java")
 }
 
 configure<KotlinJvmExtension> {
@@ -400,12 +404,20 @@ dependencies {
         modLocalRuntime("maven.modrinth:evergreenhud:$it") { isTransitive = false }
     }
 
+    optionalProperty("deps.soundfix")?.let {
+        modCompileOnly("maven.modrinth:soundfix:$it") { isTransitive = false }
+    }
+
     optionalProperty("deps.iris")?.let {
         modCompileOnly("maven.modrinth:iris:$it") { isTransitive = false }
     }
 
     optionalProperty("deps.distanthorizons")?.let {
         modCompileOnly("maven.modrinth:distanthorizons:$it") { isTransitive = false }
+    }
+
+    optionalProperty("deps.polynametag")?.let {
+        modCompileOnly("org.polyfrost:polynametag-$mcVersion:$it") { isTransitive = false }
     }
 
     compileOnly("maven.modrinth:debugify:26.2.0.0") { isTransitive = false }
@@ -433,8 +445,11 @@ dependencies {
         testCompileOnly("$module:$version")
     }
 
+    implementation(include("org.polyfrost:plusrenderer:${property("deps.plusrenderer")}")!!)
     implementation(include("gg.sona:eos:2.2.0")!!)
     implementation(include("io.github.jaredmdobson:concentus:1.0.2")!!)
+    implementation(include("de.maxhenkel.rnnoise4j:rnnoise4j:2.1.3") { isTransitive = false })
+    implementation(include("fr.delthas:javamp3:1.0.1") { isTransitive = false })
 
     implementation(include("com.moulberry:mixinconstraints:1.1.0")!!)
 
@@ -574,6 +589,7 @@ tasks.withType<ProcessResources>().configureEach {
         if (isOrnithe) filter { line ->
             line.replace("\"fabric-api\": \"*\"", "\"osl-keybinds\": \"*\"")
                 .replace("\"java\": \">=21\"", "\"java\": \">=25\"")
+                .replace("\"controlify\": \"*\"", "")
         }
         expand(
             mapOf(
