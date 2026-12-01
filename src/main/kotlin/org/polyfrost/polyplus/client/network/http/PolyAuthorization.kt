@@ -3,6 +3,7 @@ package org.polyfrost.polyplus.client.network.http
 import org.polyfrost.polyplus.libs.ktor.client.plugins.ClientRequestException
 import org.polyfrost.polyplus.libs.ktor.client.plugins.expectSuccess
 import org.polyfrost.polyplus.libs.ktor.client.request.bearerAuth
+import org.polyfrost.polyplus.libs.ktor.client.request.header
 import org.polyfrost.polyplus.libs.ktor.client.request.parameter
 import org.polyfrost.polyplus.libs.ktor.client.request.post
 import org.polyfrost.polyplus.libs.ktor.client.request.put
@@ -60,9 +61,18 @@ object PolyAuthorization {
     @Volatile
     private var rejectedAccessToken: String? = null
 
-    class SessionRejectedException : Exception("Mojang rejected the current session")
+    // Changed: the message also covers "no login key yet"
+    class SessionRejectedException : Exception("The current session was rejected, or no login key is set")
 
-    fun isSessionRejected(): Boolean = rejectedAccessToken.let { it != null && it == localAccessToken() }
+    // Changed: also true while waiting for the player to sign in with Discord
+    fun isSessionRejected(): Boolean =
+        awaitingLoginKey() || rejectedAccessToken.let { it != null && it == localAccessToken() }
+
+    // New: our backend only accepts logins that carry a key from the Discord sign-in,
+    // so without one there is nothing to try. The connection loop waits on this the
+    // same way it waits for a rejected Mojang session, and continues once a key exists.
+    private fun awaitingLoginKey(): Boolean =
+        PolyPlusConfig.apiUrl == BackendUrl.LOCAL && !LoginKey.exists()
 
     suspend fun current(): String {
         requireOnlineServices()
@@ -143,6 +153,9 @@ object PolyAuthorization {
     }
 
     private suspend fun authorize(): Authorized = withSessionJoinRetry { joined ->
+        // Changed: no key means no point calling the backend
+        if (awaitingLoginKey()) throw SessionRejectedException()
+
         val user = Minecraft.getInstance().user
         val profileId = user.profileId
         val playerName = user.name
@@ -195,11 +208,22 @@ object PolyAuthorization {
     }
 
     private suspend fun login(serverId: String, profileId: UUID, playerName: String): Authorized {
+        val loginKey = LoginKey.read()
+        if (loginKey == null) {
+            LOGGER.warn(
+                "No PolyPlus login key found; sign in with Discord or put the key in ${LoginKey.FILE_HINT} " +
+                    "(or set -D${LoginKey.PROPERTY}). A backend that requires keys will reject this login.",
+            )
+        }
+
         val response = PolyPlusClient.HTTP
             .post("${PolyPlusConfig.apiUrl}/account/login") {
                 expectSuccess = true
                 if (PolyPlusConfig.apiUrl == BackendUrl.LOCAL) {
                     parameter("player", profileId.toString())
+                }
+                if (loginKey != null) {
+                    header(LoginKey.HEADER, loginKey)
                 }
                 parameter("server_id", serverId)
                 parameter("username", playerName)

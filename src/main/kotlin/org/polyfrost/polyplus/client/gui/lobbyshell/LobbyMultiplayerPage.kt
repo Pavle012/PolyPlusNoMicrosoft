@@ -115,6 +115,7 @@ import org.polyfrost.polyplus.client.gui.serveredit.DriveServerProbe
 import org.polyfrost.polyplus.client.gui.serveredit.ServerPreviewCard
 import org.polyfrost.polyplus.client.gui.serveredit.ServerStatusProbe
 import org.polyfrost.polyplus.client.network.websocket.PolyConnection
+import org.polyfrost.polyplus.client.network.http.DiscordLogin
 import org.polyfrost.polyplus.client.social.FriendsRepository
 import org.polyfrost.polyplus.client.social.PlayerNamesRepository
 import org.polyfrost.polyplus.privacy.PrivacyConsent
@@ -291,17 +292,35 @@ private fun FriendsPanel(friends: List<OnlineFriend>, availability: SocialAvaila
                 return@Column
             }
             SocialAvailability.SignedOut -> {
-                EmptyState("Not signed in", body, "Friends need a signed-in Minecraft account and a connection to OneClient.") {
-                    TextButton(
-                        text = "Try again",
-                        icon = LobbyIcons.REFRESH,
-                        onClick = {
-                            PolyConnection.reconnect()
-                            FriendsRepository.refreshAll()
-                        },
-                        style = ControlStyle.Primary,
-                        size = ControlSize.Large,
-                    )
+                val login by DiscordLogin.state.collectAsState()
+                when (login.phase) {
+                    DiscordLogin.Phase.WAITING -> EmptyState("Signing in with Discord", body, login.message ?: "Approve the sign-in in your browser.") {
+                        TextButton(text = "Cancel", onClick = { DiscordLogin.cancel() }, size = ControlSize.Large)
+                    }
+                    DiscordLogin.Phase.DONE -> EmptyState("Signed in", body, "${login.message ?: "Signed in."} Connecting...")
+                    else -> EmptyState(
+                        if (login.phase == DiscordLogin.Phase.FAILED) "Sign-in failed" else "Not signed in",
+                        body,
+                        if (login.phase == DiscordLogin.Phase.FAILED) login.message ?: "Something went wrong. Try again." else "Sign in with Discord to see which friends are online.",
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(
+                                text = "Try again",
+                                icon = LobbyIcons.REFRESH,
+                                onClick = {
+                                    PolyConnection.reconnect()
+                                    FriendsRepository.refreshAll()
+                                },
+                                size = ControlSize.Large,
+                            )
+                            TextButton(
+                                text = "Sign in with Discord",
+                                onClick = { DiscordLogin.start() },
+                                style = ControlStyle.Primary,
+                                size = ControlSize.Large,
+                            )
+                        }
+                    }
                 }
                 return@Column
             }
