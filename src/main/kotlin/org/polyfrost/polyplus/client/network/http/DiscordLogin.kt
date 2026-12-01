@@ -13,6 +13,7 @@ import net.minecraft.client.Minecraft
 import org.apache.logging.log4j.LogManager
 import org.polyfrost.polyplus.client.PolyPlusClient
 import org.polyfrost.polyplus.client.PolyPlusConfig
+import org.polyfrost.polyplus.client.network.websocket.PolyConnection
 import org.polyfrost.polyplus.client.utils.ClientPlatform
 import org.polyfrost.polyplus.client.utils.runSuspendCatching
 import org.polyfrost.polyplus.libs.ktor.client.plugins.expectSuccess
@@ -32,6 +33,7 @@ object DiscordLogin {
 
     private const val POLL_MS = 2_000L
     private const val WAIT_MS = 10 * 60_000L
+    private const val DONE_VISIBLE_MS = 10_000L
 
     enum class Phase { IDLE, WAITING, DONE, FAILED }
 
@@ -131,11 +133,20 @@ object DiscordLogin {
                             _state.value = State(Phase.FAILED, "The server did not send a key.", name)
                             return
                         }
+
                         LoginKey.save(key)
                         PolyAuthorization.reset()
                         runSuspendCatching { PolyAuthorization.refresh() }
                             .onFailure { LOGGER.warn("Signed in with Discord, but the first login failed", it) }
-                        _state.value = State(Phase.DONE, "Signed in as ${poll.username ?: name}.", poll.username ?: name)
+                        runCatching { PolyConnection.reconnect() }
+                            .onFailure { LOGGER.warn("Couldn't restart the PolyPlus connection", it) }
+
+                        val who = poll.username ?: name
+                        _state.value = State(Phase.DONE, "Signed in as $who.", who)
+
+                        // Don't leave "signed in" on screen forever, a later sign-out should read as one
+                        delay(DONE_VISIBLE_MS)
+                        if (_state.value.phase == Phase.DONE) _state.value = State()
                         return
                     }
 

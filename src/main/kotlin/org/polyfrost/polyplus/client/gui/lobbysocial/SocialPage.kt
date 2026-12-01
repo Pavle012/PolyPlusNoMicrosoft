@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -30,6 +31,8 @@ import org.polyfrost.polyplus.client.gui.lobbyshell.LobbyIcons
 import org.polyfrost.polyplus.client.gui.lobbyshell.LobbyLayout
 import org.polyfrost.polyplus.client.gui.lobbyshell.PageScrim
 import org.polyfrost.polyplus.client.gui.lobbyshell.centerColumn
+import org.polyfrost.polyplus.client.network.http.DiscordLogin
+import org.polyfrost.polyplus.client.network.http.LoginKey
 import org.polyfrost.polyplus.client.network.websocket.PolyConnection
 import org.polyfrost.polyplus.privacy.PrivacyConsent
 import org.polyfrost.oneconfig.api.ui.v1.components.EmptyState
@@ -96,28 +99,112 @@ internal fun BlockedMessage(availability: SocialAvailability, source: SocialSour
     Box(modifier, contentAlignment = Alignment.Center) {
         when (availability) {
             SocialAvailability.Declined -> ConsentStep("Friends, messages and hosted worlds need online services.", Modifier.width(ConsentWidth), onBack) { }
-            SocialAvailability.SignedOut -> EmptyState(
-                "Not signed in",
-                Modifier.width(ConsentWidth).socialSurface(),
-                text = "Friends, messages and hosted worlds need a signed-in Minecraft account and a connection to OneClient.",
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(text = "Back", onClick = onBack, modifier = Modifier, size = ControlSize.Large)
-                    TextButton(
-                        text = "Try again",
-                        icon = LobbyIcons.REFRESH,
-                        onClick = {
-                            PolyConnection.reconnect()
-                            source.refresh()
-                        },
-                        modifier = Modifier,
-                        style = ControlStyle.Primary,
-                        enabled = true,
-                        size = ControlSize.Large,
-                    )
-                }
-            }
+            SocialAvailability.SignedOut -> SignedOutCard(source, onBack)
             else -> EmptyState("Connecting", Modifier.width(ConsentWidth).socialSurface(), state = LoadState.Loading)
+        }
+    }
+}
+
+/**
+ * Shown when PolyPlus can't sign in. Without a login key the Discord button is the main
+ * action, with one the usual "Try again" stays primary (the key may be revoked or the
+ * server down, so signing in again stays available).
+ */
+@Composable
+private fun SignedOutCard(source: SocialSource, onBack: () -> Unit) {
+    val login by DiscordLogin.state.collectAsState()
+    val hasKey = remember(login.phase) { LoginKey.exists() }
+    val card = Modifier.width(ConsentWidth).socialSurface()
+
+    // The page loaded its data before signing in, so load it again once the key works
+    LaunchedEffect(login.phase) {
+        if (login.phase == DiscordLogin.Phase.DONE) source.refresh()
+    }
+
+    when (login.phase) {
+        DiscordLogin.Phase.WAITING -> EmptyState(
+            "Signing in with Discord",
+            card,
+            text = login.message ?: "Approve the sign-in in your browser.",
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(text = "Cancel", onClick = { DiscordLogin.cancel() }, modifier = Modifier, size = ControlSize.Large)
+            }
+        }
+
+        DiscordLogin.Phase.DONE -> EmptyState(
+            "Signed in",
+            card,
+            text = "${login.message ?: "Signed in."} Connecting...",
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(text = "Back", onClick = onBack, modifier = Modifier, size = ControlSize.Large)
+            }
+        }
+
+        DiscordLogin.Phase.FAILED -> EmptyState(
+            "Sign-in failed",
+            card,
+            text = login.message ?: "Something went wrong. Try again.",
+        ) {
+            SignedOutButtons(signInFirst = true, source = source, onBack = onBack)
+        }
+
+        DiscordLogin.Phase.IDLE -> EmptyState(
+            "Not signed in",
+            card,
+            text = if (hasKey) {
+                "Friends, messages and hosted worlds need a signed-in account and a connection to the server. If this keeps happening, sign in with Discord again."
+            } else {
+                "Sign in with Discord to use friends, messages and hosted worlds."
+            },
+        ) {
+            SignedOutButtons(signInFirst = !hasKey, source = source, onBack = onBack)
+        }
+    }
+}
+
+@Composable
+private fun SignedOutButtons(signInFirst: Boolean, source: SocialSource, onBack: () -> Unit) {
+    val tryAgain = {
+        PolyConnection.reconnect()
+        source.refresh()
+    }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(text = "Back", onClick = onBack, modifier = Modifier, size = ControlSize.Large)
+        if (signInFirst) {
+            TextButton(
+                text = "Try again",
+                icon = LobbyIcons.REFRESH,
+                onClick = { tryAgain() },
+                modifier = Modifier,
+                size = ControlSize.Large,
+            )
+            TextButton(
+                text = "Sign in with Discord",
+                onClick = { DiscordLogin.start() },
+                modifier = Modifier,
+                style = ControlStyle.Primary,
+                enabled = true,
+                size = ControlSize.Large,
+            )
+        } else {
+            TextButton(
+                text = "Sign in with Discord",
+                onClick = { DiscordLogin.start() },
+                modifier = Modifier,
+                size = ControlSize.Large,
+            )
+            TextButton(
+                text = "Try again",
+                icon = LobbyIcons.REFRESH,
+                onClick = { tryAgain() },
+                modifier = Modifier,
+                style = ControlStyle.Primary,
+                enabled = true,
+                size = ControlSize.Large,
+            )
         }
     }
 }
