@@ -5,6 +5,34 @@ All notable changes to PolyPlus are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- A Lobby Effects setting with Auto, Full, Reduced and Off, in the lobby's Customize panel and in PolyPlus's settings. Auto uses Reduced on weaker graphics cards, and Off turns off the lobby's post-processing
+
+### Changed
+- Reduced lobby effects are lighter on your graphics card. Blur, glow and depth of field render at a lower resolution, and whatever's in focus stays sharp
+- Weaker graphics cards now get depth of field in the lobby
+
+## [2.5.3] - 2026-12-02
+
+### Changed
+- Event tasks that need a linked Discord account now have a Link button that opens the Accounts panel
+
+## [2.5.2] - 2026-12-02
+
+### Fixed
+- The game no longer crashes when joining a world if Windows Smart App Control blocks PolyPlus's renderer. Cosmetics that need it are turned off instead
+- Chat text no longer draws over the emoji picker on 1.21.6 and newer
+- The Decline button in the onboarding terms is no longer cut off
+- Long names in the Wardrobe use the full width of the card before they're cut off
+
+## [2.5.1] - 2026-12-01
+
+### Fixed
+- When linking Discord, you can now copy the link or open it again if your browser didn't open
+- Hotwire no longer opens itself the first time you launch the game
+
 ## [2.5.0] - 2026-12-01
 
 ### Added
