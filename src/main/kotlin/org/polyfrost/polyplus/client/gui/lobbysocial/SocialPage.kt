@@ -1,9 +1,9 @@
-@file:OptIn(ExperimentalOneConfigUiApi::class)
+@file:OptIn(ExperimentalDesignUiApi::class)
 
 package org.polyfrost.polyplus.client.gui.lobbysocial
 
 import androidx.compose.foundation.layout.height
-import org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi
+import org.polyfrost.design.ui.ExperimentalDesignUiApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -21,9 +21,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import org.polyfrost.oneconfig.api.ui.v1.components.ControlSize
-import org.polyfrost.oneconfig.api.ui.v1.components.ControlStyle
-import org.polyfrost.oneconfig.api.ui.v1.components.TextButton
+import net.minecraft.client.resources.language.I18n
+import org.polyfrost.design.ui.components.ControlSize
+import org.polyfrost.design.ui.components.ControlStyle
+import org.polyfrost.design.ui.components.TextButton
 import org.polyfrost.polyplus.client.gui.SocialToastHost
 import org.polyfrost.polyplus.client.gui.lobbyshell.ConsentStep
 import org.polyfrost.polyplus.client.gui.lobbyshell.ConsentWidth
@@ -33,11 +34,12 @@ import org.polyfrost.polyplus.client.gui.lobbyshell.PageScrim
 import org.polyfrost.polyplus.client.gui.lobbyshell.centerColumn
 import org.polyfrost.polyplus.client.network.http.DiscordLogin
 import org.polyfrost.polyplus.client.network.http.LoginKey
+import org.polyfrost.polyplus.client.network.http.PolyAuthorization
 import org.polyfrost.polyplus.client.network.websocket.PolyConnection
 import org.polyfrost.polyplus.privacy.PrivacyConsent
-import org.polyfrost.oneconfig.api.ui.v1.components.EmptyState
-import org.polyfrost.oneconfig.api.ui.v1.components.LoadState
-import org.polyfrost.oneconfig.api.ui.v1.components.ToastDefaults
+import org.polyfrost.design.ui.components.EmptyState
+import org.polyfrost.design.ui.components.LoadState
+import org.polyfrost.design.ui.components.ToastDefaults
 
 internal enum class SocialAvailability { Ready, Connecting, SignedOut, Declined }
 
@@ -62,6 +64,17 @@ internal fun rememberAvailability(): SocialAvailability {
         }
     }
     return availability
+}
+
+@Composable
+internal fun rememberSignInPaused(): Boolean {
+    val paused by produceState(PolyAuthorization.isMojangLimited()) {
+        while (true) {
+            value = PolyAuthorization.isMojangLimited()
+            delay(POLL_MILLIS)
+        }
+    }
+    return paused
 }
 
 @Composable
@@ -96,10 +109,11 @@ internal fun SocialPage(onBack: () -> Unit) {
 
 @Composable
 internal fun BlockedMessage(availability: SocialAvailability, source: SocialSource, onBack: () -> Unit, modifier: Modifier) {
+    val signInPaused = rememberSignInPaused()
     Box(modifier, contentAlignment = Alignment.Center) {
         when (availability) {
             SocialAvailability.Declined -> ConsentStep("Friends, messages and hosted worlds need online services.", Modifier.width(ConsentWidth), onBack) { }
-            SocialAvailability.SignedOut -> SignedOutCard(source, onBack)
+            SocialAvailability.SignedOut -> SignedOutCard(source, onBack, signInPaused)
             else -> EmptyState("Connecting", Modifier.width(ConsentWidth).socialSurface(), state = LoadState.Loading)
         }
     }
@@ -111,7 +125,7 @@ internal fun BlockedMessage(availability: SocialAvailability, source: SocialSour
  * server down, so signing in again stays available).
  */
 @Composable
-private fun SignedOutCard(source: SocialSource, onBack: () -> Unit) {
+private fun SignedOutCard(source: SocialSource, onBack: () -> Unit, signInPaused: Boolean) {
     val login by DiscordLogin.state.collectAsState()
     val hasKey = remember(login.phase) { LoginKey.exists() }
     val card = Modifier.width(ConsentWidth).socialSurface()
@@ -151,12 +165,12 @@ private fun SignedOutCard(source: SocialSource, onBack: () -> Unit) {
         }
 
         DiscordLogin.Phase.IDLE -> EmptyState(
-            "Not signed in",
+            if (signInPaused) I18n.get("polyplus.signIn.limited.title") else "Not signed in",
             card,
-            text = if (hasKey) {
-                "Friends, messages and hosted worlds need a signed-in account and a connection to the server. If this keeps happening, sign in with Discord again."
-            } else {
-                "Sign in with Discord to use friends, messages and hosted worlds."
+            text = when {
+                signInPaused -> I18n.get("polyplus.signIn.limited")
+                hasKey -> "Friends, messages and hosted worlds need a signed-in account and a connection to the server. If this keeps happening, sign in with Discord again."
+                else -> "Sign in with Discord to use friends, messages and hosted worlds."
             },
         ) {
             SignedOutButtons(signInFirst = !hasKey, source = source, onBack = onBack)
