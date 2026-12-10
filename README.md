@@ -1,19 +1,8 @@
-# PolyPlus
+# PolyPlusNoMicrosoft
 
-[![Modrinth downloads](https://img.shields.io/modrinth/dt/Iw9mZi4a?style=flat&logo=modrinth&label=Modrinth&color=1bd96a)](https://modrinth.com/mod/polyplus)
-[![CurseForge downloads](https://img.shields.io/curseforge/dt/1740831?style=flat&logo=curseforge&label=CurseForge&color=f16436)](https://www.curseforge.com/minecraft/mc-mods/polyplus)
+This is a fork of the PolyPlus mod (the OneClient online features) which allows login with Discord instead of Microsoft. 
 
-PolyPlus is the companion mod for OneClient. It adds OneClient's online features to the game.
-
-### Host a world
-
-Pick a world from the main menu, or use the button that replaces "Open to LAN", and your friends can join without any port forwarding (they need PolyPlus too).
-
-- Choose the game mode and whether cheats are allowed
-- Invite single friends, a group or your party
-- Share your resource pack with everyone who joins using `/polyplus sharepack`
-- Works with Simple Voice Chat
-- Regular LAN hosting is still there
+## Currently working features:
 
 ### Friends and chat
 
@@ -31,16 +20,6 @@ Capes, wings, head and face items, gloves, feet, auras, back and shoulder items,
 - Try things on in the wardrobe and buy new ones from the marketplace
 - Choose whose cosmetics you see for each type: everyone, friends only, just yourself or nobody
 - A badge on nametags and in the tab list shows who else uses PolyPlus
-
-### Parties and voice chat
-
-Start a party with your friends and it follows you between worlds and servers.
-
-- Voice chat for the whole party, with voice activity or push to talk (`V`)
-- Proximity mode, where you hear party members from the direction they're standing in
-- Play Together moves everyone to the leader's server or hosted world
-- Your party sees your lobby scene, and you can share your own captures with them
-- Ping blocks, players and dropped items with middle click, or hold it for a wheel of ping types
 
 ### The lobby
 
@@ -67,13 +46,34 @@ Type a shortcode like `:sob:` and it turns into an emoji. You get suggestions wh
 - A warning when your memory allocation is hurting performance
 - A raw input switch in the controls screen (1.8.9)
 
-## Terms of Service
 
-The online features need you to accept the Polyfrost [Terms of Service](https://polyfrost.org/legal/terms) and [Privacy Policy](https://polyfrost.org/legal/privacy). If you decline, parties, voice, hosting, friends, chat and cosmetics stay off. You can change your answer under Privacy in the PolyPlus settings.
+## Partially implemented features:
 
-## Compatibility
+### Parties but without voice chat yet
 
-PolyPlus doesn't work together with Auto Reauth or with wWaypoints older than 0.8.0.
+Start a party with your friends and it follows you between worlds and servers.
+
+  These do work:
+- Play Together moves everyone to the leader's server or hosted world
+- Your party sees your lobby scene, and you can share your own captures with them
+- Ping blocks, players and dropped items with middle click, or hold it for a wheel of ping types
+
+  Not working yet:
+- Voice chat for the whole party, with voice activity or push to talk (`V`)
+- Proximity mode, where you hear party members from the direction they're standing in
+
+## Not working at all yet:
+
+### Host a world
+
+Pick a world from the main menu, or use the button that replaces "Open to LAN", and your friends can join without any port forwarding (they need PolyPlus too).
+
+- Choose the game mode and whether cheats are allowed
+- Invite single friends, a group or your party
+- Share your resource pack with everyone who joins using `/polyplus sharepack`
+- Works with Simple Voice Chat
+- Regular LAN hosting is still there
+
 
 ## Supported versions
 
@@ -81,8 +81,3 @@ PolyPlus doesn't work together with Auto Reauth or with wWaypoints older than 0.
 - Minecraft 1.21.1, 1.21.11, 26.1-26.3, and 26.4 on Fabric.
 
 PolyPlus needs [OneConfig](https://modrinth.com/mod/oneconfig), the Compose Multiplatform mod and Fabric Language Kotlin. The Fabric builds also need Fabric API.
-
-## Support
-
-- Report bugs and ask questions on the [Polyfrost Discord](https://polyfrost.org/discord).
-- Check [Polyfrost Status](https://status.polyfrost.org/) if a Polyfrost service is down.
