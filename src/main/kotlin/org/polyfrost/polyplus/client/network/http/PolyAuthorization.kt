@@ -98,7 +98,8 @@ object PolyAuthorization {
 
     // Changed: also true while waiting for the player to sign in with Discord
     fun isSessionRejected(): Boolean =
-        awaitingLoginKey() || rejectedAccessToken.let { it != null && it == localAccessToken() }
+        awaitingLoginKey() ||
+            (PolyPlusConfig.apiUrl != BackendUrl.LOCAL && rejectedAccessToken.let { it != null && it == localAccessToken() })
 
     // New: our backend only accepts logins that carry a key from the Discord sign-in,
     // so without one there is nothing to try. The connection loop waits on this the
@@ -109,6 +110,15 @@ object PolyAuthorization {
     fun isSignInPaused(): Boolean = signInPause() != null
 
     fun isMojangLimited(): Boolean = signInPause()?.mojang == true
+
+    fun isSignInBlocked(): Boolean = isSessionRejected() || isPausedNow()
+
+    private fun isPausedNow(): Boolean {
+        val now = System.currentTimeMillis()
+        if (loginPausedUntilMs > now) return true
+        val backoff = joinBackoff?.takeIf { it.accessToken == localAccessToken() } ?: return false
+        return backoff.stopped || backoff.retryAtMs > now
+    }
 
     fun resumeSignIn() {
         val backoff = joinBackoff ?: return
@@ -439,4 +449,8 @@ object PolyAuthorization {
     }
 
     private class Authorized(val profileId: UUID, val response: AuthResponse)
+}
+
+fun Throwable.isSignInBlocked(): Boolean = generateSequence(this) { it.cause }.any {
+    it is PolyAuthorization.SessionRejectedException || it is PolyAuthorization.LoginPausedException
 }

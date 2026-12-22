@@ -74,6 +74,7 @@ Pick a world from the main menu, or use the button that replaces "Open to LAN", 
 - Works with Simple Voice Chat
 - Regular LAN hosting is still there
 
+PolyPlus doesn't work together with Auto Reauth or with wWaypoints older than 0.9.0.
 
 ## Supported versions
 
